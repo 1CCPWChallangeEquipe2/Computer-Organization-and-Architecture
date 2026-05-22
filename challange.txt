@@ -1,0 +1,180 @@
+section .data
+    potencias   dd 7000, 6500, 6000, 5500, 4000
+    ciclos      dd 5
+    total_wh    dd 0
+ 
+    msg_inicio  db 10, "=== ChargeGrid Intelligence ===", 10
+    len_inicio  equ $ - msg_inicio
+ 
+    msg_sessao  db "Iniciando sessao de recarga...", 10, 10
+    len_sessao  equ $ - msg_sessao
+ 
+    msg_ciclo   db "Ciclo "
+    len_ciclo   equ $ - msg_ciclo
+ 
+    msg_pot     db " | Potencia: "
+    len_pot     equ $ - msg_pot
+ 
+    msg_consumo db " W | Consumo: "
+    len_consumo equ $ - msg_consumo
+ 
+    msg_acum    db " Wh | Acumulado: "
+    len_acum    equ $ - msg_acum
+ 
+    msg_wh      db " Wh", 10
+    len_wh      equ $ - msg_wh
+ 
+    msg_fim     db 10, "--- Sessao encerrada ---", 10
+    len_fim     equ $ - msg_fim
+ 
+    msg_total   db "Total consumido: "
+    len_total   equ $ - msg_total
+ 
+    msg_sep     db "================================", 10
+    len_sep     equ $ - msg_sep
+ 
+section .bss
+    buffer_num  resb 16
+ 
+section .text
+    global _start
+ 
+_start:
+    mov ecx, msg_inicio
+    mov edx, len_inicio
+    call print_string
+ 
+    mov ecx, msg_sessao
+    mov edx, len_sessao
+    call print_string
+ 
+    xor ebx, ebx
+    mov edi, 1
+ 
+loop_principal:
+    mov ecx, [ciclos]
+    cmp edi, ecx
+    jg fim_loop
+ 
+    ; Calcula consumo do ciclo (Potencia / 3600), arredondando para cima
+    mov eax, [potencias + ebx * 4]
+    xor edx, edx
+    mov ecx, 3600
+    div ecx
+ 
+    cmp edx, 0
+    je .sem_resto
+    inc eax
+ 
+.sem_resto:
+    push eax
+    add [total_wh], eax
+ 
+    mov ecx, msg_ciclo
+    mov edx, len_ciclo
+    call print_string
+ 
+    mov eax, edi
+    call print_int
+ 
+    mov ecx, msg_pot
+    mov edx, len_pot
+    call string_print_fix_ebx
+ 
+    mov eax, [potencias + ebx * 4]
+    call print_int
+ 
+    mov ecx, msg_consumo
+    mov edx, len_consumo
+    call string_print_fix_ebx
+ 
+    mov eax, [esp]
+    call print_int
+ 
+    mov ecx, msg_acum
+    mov edx, len_acum
+    call string_print_fix_ebx
+ 
+    mov eax, [total_wh]
+    call print_int
+ 
+    mov ecx, msg_wh
+    mov edx, len_wh
+    call string_print_fix_ebx
+ 
+    pop eax
+ 
+    inc ebx
+    inc edi
+    jmp loop_principal
+ 
+fim_loop:
+    mov ecx, msg_fim
+    mov edx, len_fim
+    call print_string
+ 
+    mov ecx, msg_total
+    mov edx, len_total
+    call print_string
+ 
+    mov eax, [total_wh]
+    call print_int
+ 
+    mov ecx, msg_wh
+    mov edx, len_wh
+    call print_string
+ 
+    mov ecx, msg_sep
+    mov edx, len_sep
+    call print_string
+ 
+    mov eax, 1
+    xor ebx, ebx
+    int 0x80
+ 
+; ============================================================
+; Funcoes Auxiliares
+; ============================================================
+ 
+print_string:
+    push ebx
+    mov eax, 4
+    mov ebx, 1
+    int 0x80
+    pop ebx
+    ret
+ 
+; Versao de print_string que preserva todos os registradores
+string_print_fix_ebx:
+    push ebx
+    push ecx
+    push edx
+    mov eax, 4
+    mov ebx, 1
+    int 0x80
+    pop edx
+    pop ecx
+    pop ebx
+    ret
+ 
+; Converte o valor em EAX para string decimal e exibe na tela
+print_int:
+    push ebx
+    mov ecx, buffer_num + 15
+    mov byte [ecx], 0
+    mov ebx, 10
+ 
+.converte_loop:
+    xor edx, edx
+    div ebx
+    add dl, '0'
+    dec ecx
+    mov [ecx], dl
+    test eax, eax
+    jnz .converte_loop
+ 
+    mov edx, buffer_num + 15
+    sub edx, ecx
+    call print_string
+    pop ebx
+    ret
